@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PresiBot — Visitor Gate Assistant</title>
+<style>
+  :root{
+    --navy: #16233F;
+    --navy-deep: #0E1830;
+    --brass: #C89B3C;
+    --brass-soft: #E4C069;
+    --paper: #EDEEE4;
+    --paper-dim: #E1E3D6;
+    --ink: #1E2430;
+    --ink-soft: #5B6270;
+    --green: #3C6E47;
+    --line: #C9CDBB;
+    --radius: 14px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background: var(--navy-deep);
+    background-image:
+      radial-gradient(circle at 20% -10%, rgba(200,155,60,0.18), transparent 45%),
+      radial-gradient(circle at 90% 110%, rgba(200,155,60,0.10), transparent 40%);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    color: var(--ink);
+    display:flex;
+    justify-content:center;
+    padding: 22px 14px 60px;
+  }
+  .app{
+    width:100%;
+    max-width:460px;
+  }
+
+  /* ---------- Visitor Pass (signature element) ---------- */
+  .pass{
+    background: linear-gradient(160deg, #fff 0%, var(--paper) 60%);
+    border-radius: var(--radius);
+    padding:16px 18px;
+    border: 1px solid var(--line);
+    box-shadow: 0 14px 30px rgba(0,0,0,0.35);
+    position:relative;
+    overflow:hidden;
+    animation: printPass .6s ease-out;
+    margin-bottom:14px;
+  }
+  @keyframes printPass{
+    from{ transform: translateY(-18px); opacity:0; }
+    to{ transform: translateY(0); opacity:1; }
+  }
+  .pass::before{
+    content:"";
+    position:absolute; top:0; left:0; right:0; height:6px;
+    background: repeating-linear-gradient(90deg, var(--brass) 0 10px, var(--navy) 10px 20px);
+  }
+  .pass-top{ display:flex; justify-content:space-between; align-items:flex-start; margin-top:8px;}
+  .pass-eyebrow{
+    font-size:10.5px; letter-spacing:.14em; text-transform:uppercase;
+    color: var(--brass); font-weight:700;
+  }
+  .pass-title{ font-family: Georgia, 'Times New Roman', serif; font-size:19px; font-weight:700; color:var(--navy); margin:2px 0 0;}
+  .badge-icon{
+    width:44px; height:44px; border-radius:50%;
+    background: var(--navy); color:var(--brass-soft);
+    display:flex; align-items:center; justify-content:center;
+    font-size:20px; flex:none;
+    border:2px solid var(--brass);
+  }
+  .pass-row{ display:flex; gap:14px; margin-top:12px; flex-wrap:wrap;}
+  .pass-field{ flex:1; min-width:120px;}
+  .pass-field label{ display:block; font-size:9.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-soft); margin-bottom:3px;}
+  .pass-field input{
+    width:100%; border:none; border-bottom:1.5px solid var(--line);
+    background:transparent; font-size:14.5px; font-family: Georgia, serif; color:var(--ink);
+    padding:2px 0; font-weight:600;
+  }
+  .pass-field input:focus{ outline:none; border-bottom-color:var(--brass);}
+  .pass-static{ font-size:14.5px; font-weight:600;}
+  .pass-barcode{
+    margin-top:14px; height:26px;
+    background: repeating-linear-gradient(90deg, var(--navy) 0 2px, transparent 2px 5px, var(--navy) 5px 6px, transparent 6px 11px);
+    opacity:.75; border-radius:2px;
+  }
+
+  /* ---------- Header ---------- */
+  .header{
+    display:flex; align-items:center; gap:10px;
+    color: var(--paper); margin-bottom:14px; padding: 0 2px;
+  }
+  .header .gate-mark{ font-size:22px; }
+  .header h1{ font-family: Georgia, 'Times New Roman', serif; font-size:16px; margin:0; font-weight:700; letter-spacing:.01em;}
+  .header p{ margin:1px 0 0; font-size:11.5px; color: var(--brass-soft); }
+
+  /* ---------- Chat window ---------- */
+  .chat-shell{
+    background: var(--paper);
+    border-radius: var(--radius);
+    border:1px solid rgba(0,0,0,0.05);
+    box-shadow: 0 20px 40px rgba(0,0,0,0.35);
+    overflow:hidden;
+    display:flex; flex-direction:column;
+  }
+  .chat-log{
+    padding:18px 16px 8px;
+    max-height:48vh;
+    overflow-y:auto;
+    display:flex; flex-direction:column; gap:10px;
+    scroll-behavior:smooth;
+  }
+  .msg{ max-width:82%; padding:10px 13px; border-radius:12px; font-size:14px; line-height:1.45; animation: rise .28s ease-out; }
+  @keyframes rise{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+  .msg.bot{
+    background:#fff; align-self:flex-start; border-bottom-left-radius:4px;
+    border:1px solid var(--line); color:var(--ink);
+  }
+  .msg.bot .who{ font-size:10px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--brass); display:block; margin-bottom:3px;}
+  .msg.user{
+    background: var(--navy); color:#fff; align-self:flex-end; border-bottom-right-radius:4px;
+  }
+  .map-btn{
+    display:inline-block; margin-top:9px; padding:7px 12px; font-size:12.5px; font-weight:700;
+    background: var(--brass); color:var(--navy-deep); border-radius:8px; text-decoration:none;
+  }
+  .map-btn:hover{ background: var(--brass-soft); }
+  .typing{ display:flex; gap:4px; padding:6px 2px;}
+  .typing span{ width:6px; height:6px; border-radius:50%; background:var(--ink-soft); opacity:.4; animation: bounce 1s infinite;}
+  .typing span:nth-child(2){animation-delay:.15s;} .typing span:nth-child(3){animation-delay:.3s;}
+  @keyframes bounce{ 0%,60%,100%{ transform:translateY(0); opacity:.4;} 30%{ transform:translateY(-4px); opacity:1;} }
+
+  /* ---------- Type bar ---------- */
+  .type-zone{
+    display:flex; gap:8px; align-items:center;
+    padding:10px 14px; border-top:1px solid var(--line);
+    background:#fff;
+  }
+  .type-zone input{
+    flex:1; border:1.5px solid var(--line); border-radius:20px;
+    padding:9px 14px; font-size:13.5px; font-family: inherit; color:var(--ink);
+    background: var(--paper); outline:none;
+  }
+  .type-zone input:focus{ border-color: var(--brass); }
+  .type-zone button{
+    width:38px; height:38px; border-radius:50%; border:none; flex:none;
+    background: var(--navy); color: var(--brass-soft); font-size:15px; cursor:pointer;
+  }
+  .type-zone button:hover{ background: var(--navy-deep); }
+
+  /* ---------- Chips ---------- */
+  .chip-zone{
+    border-top:1px solid var(--line);
+    padding:12px 14px 16px;
+    background: var(--paper-dim);
+  }
+  .chip-label{ font-size:10.5px; text-transform:uppercase; letter-spacing:.1em; color:var(--ink-soft); font-weight:700; margin:0 0 8px 2px;}
+  .chips{ display:flex; flex-wrap:wrap; gap:8px; }
+  .chip{
+    border:1.5px solid var(--navy); background:#fff; color:var(--navy);
+    padding:8px 12px; border-radius:20px; font-size:13px; font-weight:600;
+    cursor:pointer; transition: all .15s ease; text-align:left;
+  }
+  .chip:hover{ background: var(--navy); color:#fff; }
+  .chip:focus-visible{ outline:3px solid var(--brass); outline-offset:1px; }
+  .chip.category{ border-color: var(--brass); color: var(--navy); background:#fffaf0; }
+  .chip.category:hover{ background: var(--brass); color:#fff; }
+  .chip.back{ border-color: var(--ink-soft); color: var(--ink-soft); background:transparent; }
+  .chip.back:hover{ background: var(--ink-soft); color:#fff; }
+  .chip.fun{ border-color:#7a4fae; color:#7a4fae;}
+  .chip.fun:hover{ background:#7a4fae; color:#fff;}
+
+  footer.credit{ text-align:center; color: rgba(237,238,228,0.55); font-size:11px; margin-top:14px; }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation:none !important; transition:none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="pass">
+    <div class="pass-top">
+      <div>
+        <div class="pass-eyebrow">Presidency University · Gate Pass</div>
+        <div class="pass-title">Visitor Pass</div>
+      </div>
+      <div class="badge-icon">🎓</div>
+    </div>
+    <div class="pass-row">
+      <div class="pass-field">
+        <label for="gname">Guest Name</label>
+        <input id="gname" type="text" placeholder="Guest" maxlength="24">
+      </div>
+      <div class="pass-field">
+        <label>Escort</label>
+        <div class="pass-static">PresiBot</div>
+      </div>
+      <div class="pass-field">
+        <label>Status</label>
+        <div class="pass-static" style="color:var(--green)">Checked In</div>
+      </div>
+    </div>
+    <div class="pass-barcode"></div>
+  </div>
+
+  <div class="header">
+    <span class="gate-mark">🚧</span>
+    <div>
+      <h1>PresiBot — Visitor Gate Assistant</h1>
+      <p>Type your question, or tap one below.</p>
+    </div>
+  </div>
+
+  <div class="chat-shell">
+    <div class="chat-log" id="chatLog"></div>
+    <div class="type-zone">
+      <input id="typeInput" type="text" placeholder="Type a question… e.g. Where is the canteen?" autocomplete="off">
+      <button id="typeSend" aria-label="Send">➤</button>
+    </div>
+    <div class="chip-zone">
+      <p class="chip-label" id="chipLabel">Start here</p>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+
+
+  <footer class="credit">PresiBot is a demo campus assistant · answers are illustrative</footer>
+</div>
+
+<script>
+const MAP_URL = "https://maps.app.goo.gl/R8Fed9X1ZHvjCTph7";
+
+const DATA = {
+  academics: {
+    label: "🎓 Academics & Courses",
+    items: [
+      ["What courses do you offer?", "We offer UG & PG programs across Engineering (CSE, AI/ML, ECE, Civil, Mechanical), Management (BBA/MBA), Law, Design, Commerce, and Sciences."],
+      ["What engineering branches are offered?", "CSE, AI & ML, Data Science, ECE, EEE, Mechanical, Civil, and specialised programs like Cybersecurity and IoT."],
+      ["Do you have MBA/MCA programs?", "Yes — the School of Management runs a full-time MBA, and MCA is offered under the School of Computer Science."],
+      ["Can I visit the labs?", "Yes, visitors can walk through the AI, Robotics, and Electronics labs during working hours with a guide — just ask at the department office."],
+      ["What labs does the CS department have will I see?", "You'll find an AI/ML lab, a Cloud Computing lab, a Cybersecurity lab, and an IoT/Robotics lab, all with live student projects on display."],
+      ["Can I meet a faculty member today?", "If a professor is free between classes, the department coordinator can arrange a short meeting — just check at the reception."],
+      ["What is the medium of instruction?", "All programs are taught in English."],
+      ["Do you offer PhD programs?", "Yes, doctoral programs are offered in Engineering, Management, and Sciences through the research centre."],
+      ["Is there an exchange program abroad?", "Yes, there are semester exchange and dual-degree tie-ups with partner universities overseas."],
+      ["Do you have a research centre?", "Yes, there's a dedicated research and innovation centre supporting faculty and student-led projects."]
+    ]
+  },
+  subjects: {
+    label: "📘 Subjects & Syllabus",
+    items: [
+      ["What subjects are taught in first year?", "First year is common-core across most branches — Maths, Physics/Chemistry, Programming Fundamentals, Communication Skills, and an intro engineering/management course, depending on your school."],
+      ["What subjects does CSE cover?", "CSE covers Data Structures, Algorithms, DBMS, Operating Systems, Computer Networks, plus electives like AI/ML, Cloud Computing, and Cybersecurity in later years."],
+      ["What subjects does AI & ML cover?", "Core subjects include Machine Learning, Deep Learning, Data Mining, Statistics for AI, NLP, and Computer Vision, alongside core CS fundamentals."],
+      ["What subjects does BBA/MBA cover?", "Expect Principles of Management, Marketing, Finance, HR, Business Analytics, and Strategy, with specialisation electives in later semesters."],
+      ["Are there elective subjects?", "Yes, most programs offer open and department electives from the 3rd year onward, letting you specialise in areas like AI, Cybersecurity, or Finance."],
+      ["How many subjects per semester?", "Typically 5-7 subjects per semester, including labs and electives — the exact count depends on your program and year."],
+      ["Where can I see the detailed syllabus?", "The full, official syllabus for every subject is available on the university website and from the respective department office — I can't quote exact syllabus content, but they'll have the detailed breakdown."]
+    ]
+  },
+  facilities: {
+    label: "🏫 Campus Facilities",
+    items: [
+      ["Show me the library.", "The Central Library is a short walk from the main block — four floors of books, journals, and a silent-study zone. Ask the gate guard to point you to Block A."],
+      ["Where is the canteen?", "The main food court is behind the academic block, near the amphitheatre — look for the covered seating area."],
+      ["Is there parking for visitors?", "Yes, there's a visitor parking area right next to the main security gate."],
+      ["Where is the auditorium?", "The auditorium is in the central block, close to the admin building — it seats a few thousand for major events."],
+      ["Can you guide me to the nearest washroom?", "The nearest visitor washroom is just past the security gate, on the ground floor of the reception block."],
+      ["Is there Wi-Fi on campus?", "Visitor Wi-Fi is available near the reception and library — ask the front desk for the guest access code."],
+      ["Where is the ATM?", "There's an ATM near the main food court, right beside the campus store."],
+      ["Is there a medical or first-aid centre?", "Yes, a medical room with a resident nurse is located near the hostel block, open through college hours."],
+      ["Where is the stationery or bookshop?", "The campus store is next to the food court, stocking stationery, books, and daily essentials."],
+      ["What time does the library close?", "The library is generally open from 8:30 AM to 8:00 PM on working days."],
+      ["Is there drinking water available?", "Yes, water coolers/RO points are placed on every floor of each academic block."],
+      ["Where is the prayer or meditation room?", "There's a quiet meditation room near the hostel wing, open to students and staff throughout the day."],
+      ["Do you have a swimming pool?", "Yes, the sports complex includes a swimming pool alongside the main sports ground."],
+      ["Where is the main administrative office?", "The admin block is right at the front of the campus, next to the main gate — that's where all official enquiries go."]
+    ]
+  },
+  admissions: {
+    label: "📝 Admissions & Fees",
+    items: [
+      ["How do I apply for admission?", "You can apply online through the university admissions portal, or fill a form at the admissions office near the main gate."],
+      ["Can I pay fees in installments?", "Yes, most programs allow semester-wise instalments — the finance office can share the exact schedule."],
+      ["Is EMI available?", "Many students pay through bank/NBFC EMI tie-ups — the admissions/finance office can confirm current EMI partners and terms."],
+      ["Are scholarships available?", "Yes — merit-based, sports, and need-based scholarships are all available; check with the admissions office for eligibility."],
+      ["What is the fee structure for B.Tech?", "B.Tech fees are approximately ₹2.0–3.5 lakh per year (illustrative range, varies by branch and intake) — the Admissions/Finance Office has the exact, current figure for your chosen specialisation."],
+      ["What is the fee for BCA?", "BCA fees are approximately ₹1.2–2.0 lakh per year (illustrative range) — please confirm the exact current fee with the Admissions/Finance Office."],
+      ["What is the fee for BBA?", "BBA fees are approximately ₹1.2–2.2 lakh per year (illustrative range) — please confirm the exact current fee with the Admissions/Finance Office."],
+      ["What is the fee for B.Com?", "B.Com fees are approximately ₹0.9–1.8 lakh per year (illustrative range) — please confirm the exact current fee with the Admissions/Finance Office."],
+      ["What is the fee for MBA?", "MBA fees are approximately ₹3.0–6.0 lakh per year (illustrative range) — please confirm the exact current fee with the Admissions/Finance Office."],
+      ["What is the fee for MCA?", "MCA fees are approximately ₹1.5–3.0 lakh per year (illustrative range) — please confirm the exact current fee with the Admissions/Finance Office."],
+      ["What is the fee for Law?", "Law program fees are approximately ₹1.5–3.0 lakh per year (illustrative range) — please confirm the exact current fee with the Admissions/Finance Office."],
+      ["What is the fee for Design courses?", "Design program fees are approximately ₹2.0–4.0 lakh per year (illustrative range) — please confirm the exact current fee with the Admissions/Finance Office."],
+      ["What is the hostel fee?", "Hostel fees are approximately ₹80,000–2,00,000 per year depending on room type (illustrative range) — the Hostel/Finance Office can confirm exact current charges."],
+      ["What is the total course fee for the full program?", "Total fees depend on program length, branch, and year of joining — these figures are illustrative only; the Admissions/Finance Office will give you an exact, itemised, up-to-date figure."],
+      ["Is the fee the same for all branches?", "No — fees vary by branch and program; the ranges I've shared are approximate and should always be verified with the Admissions/Finance Office before you decide."],
+      ["Does the fee include hostel and food?", "No, tuition fees are separate from hostel and mess charges — those are billed separately and vary by room type (sharing vs single)."],
+      ["Is there a one-time admission fee?", "Yes, a one-time admission/registration fee is charged at the time of joining, in addition to the yearly tuition fee — ask Admissions for the exact current amount."],
+      ["Does the fee increase every year?", "A small annual increase is common at most private universities to cover rising costs — the Admissions/Finance Office can share the exact year-on-year rate rather than an estimate."],
+      ["Is there a refund policy if I cancel admission?", "Yes, a refund policy exists as per UGC/regulatory guidelines, with deductions depending on how early you withdraw — the admissions office handles refund requests."],
+      ["What is the fee payment mode — online or offline?", "Both are supported — online payment through the student portal, or offline via the campus finance office and partner banks."],
+      ["Is there an education loan tie-up?", "Yes, the university has tie-ups with several banks and NBFCs for education loans, and the admissions office can help you start that process."],
+      ["Who should I contact for admissions?", "The Admissions Office near the main gate handles all enquiries — they can also connect you with a counsellor."],
+      ["What documents are needed for admission?", "Typically: mark sheets, transfer certificate, ID proof, and passport-size photos — the admissions office has the full checklist."],
+      ["Is there an entrance exam?", "Some programs require an entrance test or valid national-level score (like JEE or CAT), while others admit on merit."],
+      ["What is the admission deadline?", "Deadlines vary by program and intake — the admissions office can confirm current-year dates."],
+      ["Can international students apply?", "Yes, there's a dedicated international admissions cell to guide overseas applicants."],
+      ["Do you provide hostel for first years?", "Yes, hostel accommodation is available and can be requested at the time of admission."]
+    ]
+  },
+  placements: {
+    label: "💼 Placements & Jobs",
+    items: [
+      ["How are placements?", "The Training & Placement Cell runs a structured process every year — but I don't have verified, up-to-date placement statistics loaded right now. Please check with the Placement Cell or the official university website for the latest figures."],
+      ["Which companies recruit?", "Recruiter lists change every year and I don't want to guess or invent company names — the Placement Cell can share the verified, current recruiter list and brochure."],
+      ["What is the average package?", "I don't have a verified current figure for this. Please ask the Placement Cell directly, or check the official placement report on the university website."],
+      ["What is the highest package offered?", "I don't have a verified current figure for this. The Placement Cell publishes an official placement report each year with confirmed highest-package data."],
+      ["What is the placement process?", "Typically: eligibility check → pre-placement talks → aptitude/technical rounds → interviews → offer rollout. The Placement Cell can walk you through the exact process and current-year timeline."],
+      ["What is the eligibility for placements?", "Eligibility usually depends on attendance, academic performance (a minimum CGPA), and no active backlogs — exact criteria vary by recruiter and the Placement Cell can confirm specifics."],
+      ["Is there placement training — resume, mock interviews?", "Yes — the Placement Cell runs resume-building workshops, mock interviews, group discussions, and aptitude practice sessions ahead of the recruitment season."],
+      ["Do you provide coding training for placements?", "Yes, coding and problem-solving training is offered through the placement cell and coding clubs, often with structured practice tracks."],
+      ["Is soft-skills training provided?", "Yes, communication and soft-skills sessions are part of the pre-placement training calendar."],
+      ["Is there career guidance or counselling?", "Yes, career counsellors and faculty mentors are available to help you choose electives, specialisations, and career paths."],
+      ["Is there an alumni network?", "Yes, an alumni network exists and alumni are often invited back for mentoring sessions, talks, and referrals."],
+      ["Where can I see official placement statistics?", "Official, verified placement statistics are published on the university website and available from the Placement Cell — I'd rather point you there than estimate a number."]
+    ]
+  },
+  internships: {
+    label: "🧑‍💻 Internships",
+    items: [
+      ["Are internships available?", "Yes, most programs include internship opportunities, often arranged or facilitated through the Placement Cell and department faculty."],
+      ["Is an internship mandatory?", "Many programs include a mandatory internship in the pre-final or final year as part of the curriculum — your department can confirm the exact requirement for your course."],
+      ["How are internships arranged?", "The Placement Cell and department coordinators help connect students with internship opportunities; some students also source internships independently, with faculty approval."],
+      ["What is the internship duration?", "Durations vary — anywhere from a few weeks in summer to a full semester for some programs — your department can confirm the specific requirement."],
+      ["Are internships paid?", "Some are stipendiary and some are unpaid, depending on the company and role — the Placement Cell can share current opportunities and their terms."],
+      ["Can an internship convert into a full-time job?", "Yes, it's common for strong-performing interns to receive full-time return offers, though this isn't guaranteed and depends on the company."]
+    ]
+  },
+  safety: {
+    label: "🛡️ Medical & Safety",
+    items: [
+      ["Is there a medical centre on campus?", "Yes, a medical room with a resident nurse and on-call doctor operates during college hours near the hostel block."],
+      ["What happens in a medical emergency?", "The campus medical centre provides first response, and serious cases are referred to a nearby hospital with campus transport support."],
+      ["Is the campus under CCTV surveillance?", "Yes, common areas, entrances, and key blocks are monitored by CCTV as part of standard campus security."],
+      ["Is there a women's safety cell?", "Yes, a women's safety/grievance cell is in place to handle concerns confidentially — the admin office can share the contact point."],
+      ["Is there an anti-ragging policy?", "Yes, a strict anti-ragging policy is enforced as per UGC regulations, with a dedicated anti-ragging committee and helpline."],
+      ["Are there security guards on campus?", "Yes, trained security staff are posted at the main gate and patrol key areas around the clock."],
+      ["Who do I contact in an emergency?", "The Security Gate and campus reception are your first point of contact for any emergency — they can escalate immediately to medical or admin staff."]
+    ]
+  },
+  rules: {
+    label: "📋 Rules & Regulations",
+    items: [
+      ["Is there a dress code?", "Yes, most programs expect neat, decent attire; some departments (like labs) may require specific dress or safety gear."],
+      ["What is the attendance requirement?", "A minimum attendance percentage (commonly around 75%) is generally required to sit for exams — exact rules vary slightly by program."],
+      ["Are mobile phones allowed in class?", "Policies vary by department — many restrict phone use during lectures and exams; check your department's specific classroom rules."],
+      ["What is the anti-ragging policy?", "Ragging in any form is strictly prohibited and punishable as per UGC regulations, with a dedicated committee to handle complaints."],
+      ["Is smoking or alcohol allowed on campus?", "No, campus is a strictly smoke-free and alcohol-free zone as per institution policy."],
+      ["What is the leave policy for students?", "Leave requests typically go through your class coordinator or the department office, with prior notice for planned absences."]
+    ]
+  },
+  hostel: {
+    label: "🚌 Hostel & Transport",
+    items: [
+      ["Where is the hostel?", "The hostel blocks are on the eastern side of campus, past the sports ground — separate wings for men and women."],
+      ["Is there transport from the city?", "Yes, the university runs bus routes from several points across Bangalore, including Yelahanka."],
+      ["Is hostel food vegetarian and non-vegetarian?", "The mess offers both veg and non-veg meals, with a separate vegetarian counter."],
+      ["What are hostel timings?", "General entry curfew is around 9:30 PM on weekdays, slightly later on weekends — wardens can confirm exact timing."],
+      ["Do buses run from Yelahanka?", "Yes, Yelahanka is one of the regular pick-up points on the university bus route."],
+      ["Is there a metro station nearby?", "The nearest metro connectivity is being extended toward this side of the city; buses currently cover the last stretch."],
+      ["Can visitors use campus transport?", "Campus buses are mainly for students and staff, but the security office can help arrange a cab for visitors."]
+    ]
+  },
+  clubs: {
+    label: "🎉 Clubs, Sports & Culture",
+    items: [
+      ["What clubs are available?", "There's a wide mix — coding club, robotics club, drama, music, photography, entrepreneurship cell, and a debate society."],
+      ["Do you conduct hackathons?", "Yes, the tech clubs run hackathons through the year, including a flagship annual one with external teams."],
+      ["Is there a gym?", "Yes, a fully equipped gym is part of the sports complex, open to students on a schedule."],
+      ["Tell me about today's events.", "There's usually something on — check the notice board near the amphitheatre or ask reception for today's schedule."],
+      ["Do you have a cultural fest?", "Yes, the annual cultural fest features music, dance, fashion shows, and celebrity performances over several days."],
+      ["Is there a robotics or coding club?", "Yes — both are active, and they showcase projects during tech fests and open days."],
+      ["Do you host TEDx events?", "Yes, TEDx and guest-speaker sessions are held periodically in the auditorium."],
+      ["Is there a dance or music club?", "Yes, both have active student members and perform at cultural nights and fests."],
+      ["Do you have inter-college sports tournaments?", "Yes, the university hosts and participates in inter-college tournaments across cricket, basketball, football, and athletics."],
+      ["Is there a basketball or cricket ground?", "Yes, the sports complex has a cricket ground, basketball courts, and an athletics track."]
+    ]
+  },
+  academic_info: {
+    label: "📅 Records & Calendar",
+    items: [
+      ["How many students are studying here?", "The university has several thousand students enrolled across all its schools and programs."],
+      ["Where can I find the academic calendar?", "The academic calendar is published on the university website and also displayed on department notice boards."]
+    ]
+  },
+  fun: {
+    label: "😄 Just for Fun",
+    items: [
+      ["Does the canteen have good samosas?", "PresiBot has heard rumours of legendary samosas at the food court — a taste test is highly recommended!"],
+      ["Can I get admission just by asking nicely?", "Nice try! Charm helps in interviews, but you'll still need to apply through the admissions office."],
+      ["Will PresiBot do my homework?", "PresiBot can point you to the library and the coding club — but the homework part is all you!"],
+      ["Is it true engineers never sleep?", "Mostly true during exam week — the canteen's coffee counter can confirm this."]
+    ]
+  }
+};
+
+const MENU = [
+  {key:"academics", label:"🎓 Academics & Courses"},
+  {key:"subjects", label:"📘 Subjects & Syllabus"},
+  {key:"facilities", label:"🏫 Campus Facilities"},
+  {key:"admissions", label:"📝 Admissions & Fees"},
+  {key:"placements", label:"💼 Placements & Jobs"},
+  {key:"internships", label:"🧑‍💻 Internships"},
+  {key:"hostel", label:"🚌 Hostel & Transport"},
+  {key:"clubs", label:"🎉 Clubs, Sports & Culture"},
+  {key:"safety", label:"🛡️ Medical & Safety"},
+  {key:"rules", label:"📋 Rules & Regulations"},
+  {key:"academic_info", label:"📅 Records & Calendar"},
+  {key:"directions", label:"🗺️ Directions to Campus"},
+  {key:"fun", label:"😄 Something Fun"}
+];
+
+const chatLog = document.getElementById('chatLog');
+const chipsEl = document.getElementById('chips');
+const chipLabel = document.getElementById('chipLabel');
+
+function guestName(){
+  const v = document.getElementById('gname').value.trim();
+  return v || "Guest";
+}
+
+function addBotMessage(html){
+  const typing = document.createElement('div');
+  typing.className = 'msg bot';
+  typing.innerHTML = '<span class="who">PresiBot</span><div class="typing"><span></span><span></span><span></span></div>';
+  chatLog.appendChild(typing);
+  chatLog.scrollTop = chatLog.scrollHeight;
+  setTimeout(()=>{
+    typing.innerHTML = '<span class="who">PresiBot</span>' + html;
+    chatLog.scrollTop = chatLog.scrollHeight;
+  }, 420);
+}
+
+function addUserMessage(text){
+  const el = document.createElement('div');
+  el.className = 'msg user';
+  el.textContent = text;
+  chatLog.appendChild(el);
+  chatLog.scrollTop = chatLog.scrollHeight;
+}
+
+function renderChips(list){
+  chipsEl.innerHTML = '';
+  list.forEach(c=>{
+    const b = document.createElement('button');
+    b.className = 'chip ' + (c.cls||'');
+    b.textContent = c.text;
+    b.onclick = c.onClick;
+    chipsEl.appendChild(b);
+  });
+}
+
+function showMenu(){
+  chipLabel.textContent = "Where would you like to go?";
+  renderChips(MENU.map(m=>({
+    text:m.label, cls:'category',
+    onClick: ()=> openCategory(m.key)
+  })).concat([{text:"⬅ Back to gate greeting", cls:"back", onClick: startFlow}]));
+}
+
+function openCategory(key){
+  if(key === 'directions'){
+    addUserMessage("How do I get to / navigate the campus?");
+    addBotMessage(
+      `Here's the campus location — tap below to open live directions in Google Maps, then follow the security desk's guidance once you're at the main gate.<br>
+      <a class="map-btn" href="${MAP_URL}" target="_blank" rel="noopener">📍 Open Campus in Google Maps</a>`
+    );
+    chipLabel.textContent = "Directions";
+    renderChips([{text:"⬅ Back to menu", cls:"back", onClick: showMenu}]);
+    return;
+  }
+  const cat = DATA[key];
+  chipLabel.textContent = cat.label;
+  renderChips(cat.items.map(([q])=>({
+    text:q,
+    cls: key === 'fun' ? 'fun' : '',
+    onClick: ()=> answer(key, q)
+  })).concat([{text:"⬅ Back to menu", cls:"back", onClick: showMenu}]));
+}
+
+function answer(key, q){
+  addUserMessage(q);
+  const cat = DATA[key];
+  const found = cat.items.find(i=>i[0]===q);
+  let extra = '';
+  if(/where|show me|guide|located/i.test(q) && key === 'facilities'){
+    extra = `<br><a class="map-btn" href="${MAP_URL}" target="_blank" rel="noopener">📍 View campus on map</a>`;
+  }
+  addBotMessage(found[1] + extra);
+  setTimeout(()=> openCategory(key), 500); // keep same category chips visible after typing settles
+}
+
+function startFlow(){
+  chatLog.innerHTML = '';
+  const name = guestName();
+  addBotMessage(
+    `${name === 'Guest' ? 'Hello there' : 'Hello ' + name}! 👋 I'm <strong>PresiBot</strong>, your guide at the Presidency University main gate. ` +
+    `Came to check out the campus on your own today? No problem — I'll show you around. Tap the question below to begin.`
+  );
+  chipLabel.textContent = "Start here";
+  renderChips([
+    {text:"📍 Where is the security gate?", onClick: gateAnswer}
+  ]);
+}
+
+function gateAnswer(){
+  addUserMessage("Where is the security gate?");
+  addBotMessage(
+    "You're right at it! 🚧 The main security gate is at the campus entrance off the main road — every visitor signs the register here and " +
+    "collects a visitor pass (like the one printed above) before heading in. Once you're checked in, feel free to explore — what would you like to know about?"
+  );
+  setTimeout(showMenu, 550);
+}
+
+startFlow();
+document.getElementById('gname').addEventListener('change', ()=>{
+  // Update pass status text only; chat greeting stays as-is unless restarted
+});
+
+// ---------------- Manual typing support ----------------
+const STOPWORDS = new Set(["is","the","a","an","are","do","does","of","to","in","on","at","i","you","for","me","can","will","where","what","how","my","this","that","it","and","or"]);
+
+function tokenize(str){
+  return str.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w && !STOPWORDS.has(w));
+}
+
+// Flatten every question in DATA into a single searchable index, plus a couple of
+// direct aliases (like the gate question and directions) that live outside DATA.
+function buildIndex(){
+  const index = [];
+  Object.keys(DATA).forEach(key=>{
+    DATA[key].items.forEach(([q,a])=>{
+      index.push({ key, q, a, tokens:new Set(tokenize(q)) });
+    });
+  });
+  index.push({ key:"__gate__", q:"Where is the security gate?", a:null, tokens:new Set(tokenize("where is the security gate entrance guard")) });
+  index.push({ key:"__directions__", q:"How do I get to campus / directions", a:null, tokens:new Set(tokenize("directions route map navigate reach campus location address")) });
+  return index;
+}
+const SEARCH_INDEX = buildIndex();
+
+function findBestMatch(userText){
+  const qTokens = tokenize(userText);
+  if(qTokens.length === 0) return null;
+  let best = null, bestScore = 0;
+  SEARCH_INDEX.forEach(entry=>{
+    let score = 0;
+    qTokens.forEach(t=>{
+      if(entry.tokens.has(t)) score++;
+      else{
+        // loose partial match, e.g. "canteens" vs "canteen"
+        entry.tokens.forEach(et=>{ if(et.length>3 && (et.includes(t)||t.includes(et))) score += 0.5; });
+      }
+    });
+    if(score > bestScore){ bestScore = score; best = entry; }
+  });
+  return bestScore > 0 ? best : null;
+}
+
+function handleTypedQuestion(){
+  const input = document.getElementById('typeInput');
+  const text = input.value.trim();
+  if(!text) return;
+  input.value = '';
+  addUserMessage(text);
+
+  const match = findBestMatch(text);
+
+  if(!match){
+    addBotMessage(
+      `I couldn't find an exact answer for that 🤔 — I'm best with campus topics like courses, canteen, hostel, library, clubs, or directions. ` +
+      `Try rephrasing, or tap a topic below to browse.`
+    );
+    setTimeout(showMenu, 500);
+    return;
+  }
+
+  if(match.key === "__gate__"){
+    setTimeout(gateAnswer, 300);
+    return;
+  }
+  if(match.key === "__directions__"){
+    setTimeout(()=> openCategory('directions'), 300);
+    return;
+  }
+
+  let extra = '';
+  if(/where|show me|guide|located/i.test(match.q) && match.key === 'facilities'){
+    extra = `<br><a class="map-btn" href="${MAP_URL}" target="_blank" rel="noopener">📍 View campus on map</a>`;
+  }
+  addBotMessage(match.a + extra);
+  setTimeout(()=> openCategory(match.key), 550);
+}
+
+document.getElementById('typeSend').addEventListener('click', handleTypedQuestion);
+document.getElementById('typeInput').addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter') handleTypedQuestion();
+});
+</script>
+</body>
+</html>
